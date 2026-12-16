@@ -68,10 +68,15 @@ stack, which glibc now refuses by default. The shell starts the engine with
 
 ## Updates
 
-The app checks this fork's latest release feed (`latest.json`) and shows when
-a new version is out. On Linux it does not replace itself: an all-users install
-is owned by root, and the updater's `.deb` path needs `dpkg`. A small root
-service does the install instead.
+The app checks this fork's latest release feed (`latest.json`). Each release
+signs the `.deb` and the AppImage, so:
+
+- An AppImage replaces itself from the app, like the Windows build.
+- A `.deb` install under `/usr` installs the new `.deb` from the app with
+  `dpkg` (it asks for an admin password). This needs a Debian-family system.
+- An all-users install under `/opt/raiopdf` (below) is owned by root and has
+  no `dpkg` to lean on. The app only shows that a new version is out; a small
+  root service installs it after RaioPDF is closed.
 
 `installer/linux-opt/` holds it:
 
@@ -85,7 +90,8 @@ service does the install instead.
   closed. `raiopdf-update --check` only reports.
 - `raiopdf-update.timer` runs it 10 minutes after boot and then hourly.
 
-Set it up once, as root, from a checkout or a copy of that folder:
+For the `/opt` install, set it up once, as root, from a checkout or a copy of
+that folder:
 
 ```bash
 sudo bash installer/linux-opt/setup-linux-updates.sh

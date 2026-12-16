@@ -167,6 +167,7 @@ import {
   installDownloadedUpdate,
   isUpdaterRuntime,
   updatesInstallInBackground,
+  detectSystemManagedInstall,
   backgroundUpdateMessage,
   relaunchForInstalledUpdate,
   UPDATE_IDLE_STATUS,
@@ -1437,6 +1438,7 @@ export function App() {
       setUpdateStatus(UPDATE_UNAVAILABLE_STATUS);
       return;
     }
+    await detectSystemManagedInstall();
 
     // Never re-check while a download is staged or an install/restart is
     // pending: check() returns a fresh Update handle, and adopting it would
@@ -1497,7 +1499,7 @@ export function App() {
       setUpdateStatus(UPDATE_UNAVAILABLE_STATUS);
       return;
     }
-    // The system updater installs Linux updates; the app never downloads one.
+    // The system updater installs /opt updates; the app never downloads one.
     if (updatesInstallInBackground()) {
       await handleCheckForUpdates("manual");
       return;

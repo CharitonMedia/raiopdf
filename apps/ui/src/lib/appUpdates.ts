@@ -36,14 +36,46 @@ export function isUpdaterRuntime(): boolean {
   return "__TAURI_INTERNALS__" in window;
 }
 
+/** All-users Linux install made by installer/linux-opt/install-raiopdf-opt.sh. */
+export const LINUX_SYSTEM_INSTALL_ROOT = "/opt/raiopdf/";
+
+let systemManagedInstall: Promise<boolean> | null = null;
+
 /**
- * On Linux the app is installed for all users under a root-owned directory,
- * which the app itself cannot replace. A system service (installer/linux-opt)
- * installs signed updates instead, once RaioPDF is closed, so the app only
- * reports what the check found and offers no Download/Install step.
+ * True when this is an all-users Linux install under /opt/raiopdf. The app
+ * cannot replace that root-owned tree itself; the system updater in
+ * installer/linux-opt installs signed updates once RaioPDF is closed. Other
+ * Linux installs (.deb under /usr, AppImage) update in the app as usual.
  */
+export function detectSystemManagedInstall(): Promise<boolean> {
+  if (!systemManagedInstall) {
+    systemManagedInstall = (async () => {
+      if (runtimePlatform() !== "linux" || !isUpdaterRuntime()) return false;
+      try {
+        const { resourceDir } = await import("@tauri-apps/api/path");
+        return (await resourceDir()).startsWith(LINUX_SYSTEM_INSTALL_ROOT);
+      } catch {
+        return false;
+      }
+    })();
+    void systemManagedInstall.then((managed) => {
+      systemManagedResult = managed;
+    });
+  }
+  return systemManagedInstall;
+}
+
+let systemManagedResult = false;
+
+/** Synchronous view of detectSystemManagedInstall(), false until it settles. */
 export function updatesInstallInBackground(): boolean {
-  return runtimePlatform() === "linux";
+  return systemManagedResult;
+}
+
+/** Test hook: forget the detected install type. */
+export function resetSystemManagedInstallForTests(): void {
+  systemManagedInstall = null;
+  systemManagedResult = false;
 }
 
 export function backgroundUpdateMessage(version: string): string {

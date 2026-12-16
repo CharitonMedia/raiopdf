@@ -8,8 +8,12 @@
 // to each:
 //   RaioPDF-<version>-windows-x64-setup.exe
 //   RaioPDF-<version>-linux-x64.deb
-// The Windows app updates itself from the setup.exe. The Linux build reads the
-// .deb entry only through the system updater in installer/linux-opt.
+//   RaioPDF-<version>-linux-x64.AppImage
+// The Windows app and the AppImage update themselves. A .deb install updates
+// itself on Debian/Ubuntu (dpkg); an /opt install made by installer/linux-opt
+// is updated by that folder's system updater from the same .deb entry. There
+// is no plain "linux-x86_64" key, so no bundle type can fall back to another
+// type's file.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -33,7 +37,8 @@ export function buildManifest({ tag, repo, dir, pubDate = new Date().toISOString
     return { signature: readFileSync(sigPath, "utf8").trim(), url: `${base}/${file}` };
   };
   const windows = entry(`RaioPDF-${version}-windows-x64-setup.exe`);
-  const linux = entry(`RaioPDF-${version}-linux-x64.deb`);
+  const deb = entry(`RaioPDF-${version}-linux-x64.deb`);
+  const appimage = entry(`RaioPDF-${version}-linux-x64.AppImage`);
   return {
     version,
     notes: notes ?? `RaioPDF ${version}`,
@@ -41,8 +46,8 @@ export function buildManifest({ tag, repo, dir, pubDate = new Date().toISOString
     platforms: {
       "windows-x86_64": windows,
       "windows-x86_64-nsis": windows,
-      "linux-x86_64": linux,
-      "linux-x86_64-deb": linux,
+      "linux-x86_64-deb": deb,
+      "linux-x86_64-appimage": appimage,
     },
   };
 }

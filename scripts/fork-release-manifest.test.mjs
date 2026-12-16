@@ -8,7 +8,7 @@ import { buildManifest } from "./fork-release-manifest.mjs";
 test("latest.json names both platforms with their signatures", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "fork-manifest-"));
   try {
-    for (const file of ["RaioPDF-0.1.7-windows-x64-setup.exe", "RaioPDF-0.1.7-linux-x64.deb"]) {
+    for (const file of ["RaioPDF-0.1.7-windows-x64-setup.exe", "RaioPDF-0.1.7-linux-x64.deb", "RaioPDF-0.1.7-linux-x64.AppImage"]) {
       writeFileSync(path.join(dir, file), "x");
       writeFileSync(path.join(dir, `${file}.sig`), `sig-of-${file}\n`);
     }
@@ -21,6 +21,11 @@ test("latest.json names both platforms with their signatures", () => {
       "https://github.com/CharitonMedia/raiopdf/releases/download/v0.1.7/RaioPDF-0.1.7-windows-x64-setup.exe",
     );
     assert.equal(manifest.platforms["linux-x86_64-deb"].signature, "sig-of-RaioPDF-0.1.7-linux-x64.deb");
+    assert.equal(
+      manifest.platforms["linux-x86_64-appimage"].url,
+      "https://github.com/CharitonMedia/raiopdf/releases/download/v0.1.7/RaioPDF-0.1.7-linux-x64.AppImage",
+    );
+    assert.equal(manifest.platforms["linux-x86_64"], undefined);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
