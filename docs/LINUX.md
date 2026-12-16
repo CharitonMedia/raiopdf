@@ -7,9 +7,8 @@ set, and they do not take part in the signed update check.
 ## Requirements
 
 - x86_64 (amd64). There is no arm64 Linux build.
-- glibc 2.28 or newer. The bundled Node runtime and the manylinux_2_28 Python
-  wheels set this floor; the native OCR tools are built on Ubuntu 22.04 and
-  need glibc only.
+- glibc 2.35 or newer. The shell, the sidecars and the native OCR tools are
+  built on Ubuntu 22.04 and link against its glibc, so that is the floor.
 - WebKitGTK 4.1 and GTK 3 (`libwebkit2gtk-4.1-0`, `libgtk-3-0`). The `.deb`
   declares them; the AppImage expects them from the host.
 
@@ -56,10 +55,12 @@ which boots the installed engine host with no environment hints and a plain
 `PATH`, checks the loopback status, OCR and PDF/A endpoints, OCRs an image-only
 PDF with the bundled `ocrmypdf`, and launches the app under Xvfb.
 
+On glibc 2.41 and newer the engine's PDFium natives ask for an executable
+stack, which glibc now refuses by default. The shell starts the engine with
+`GLIBC_TUNABLES=glibc.rtld.execstack=2` so they load.
+
 ## Known limits
 
-- On glibc 2.41 or newer the engine's PDFium natives need
-  `GLIBC_TUNABLES=glibc.rtld.execstack=2` (see `engine/verify-live.sh`).
 - Word import and export need Microsoft Word, which does not run on Linux.
 - Ghostscript is AGPL-3.0; its source for each build is published next to
   the packages as `raiopdf-linux-x64-ghostscript-source`.
