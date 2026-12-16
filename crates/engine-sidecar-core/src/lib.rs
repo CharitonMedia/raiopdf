@@ -1066,6 +1066,15 @@ pub fn engine_spawn_spec(config: &SidecarConfig, port: u16) -> std::io::Result<E
         }
     }
 
+    // Linux only: JPDFium's bundled ICU is marked as needing an executable
+    // stack, which glibc 2.41+ refuses to load. Restore the old loader
+    // behaviour for the engine JVM so PDF operations work on current distros.
+    if let Some(value) =
+        runtime::linux_engine_glibc_tunables(env::var_os("GLIBC_TUNABLES").as_deref())
+    {
+        envs.push((OsString::from("GLIBC_TUNABLES"), value));
+    }
+
     if let Some(tessdata_dir) = config.tessdata_dir.as_ref() {
         // OCRmyPDF invokes tesseract as a child process; this keeps that lookup on the bundled data.
         envs.push((
@@ -4518,6 +4527,31 @@ mod tests {
             .expect("LD_LIBRARY_PATH should be exported on Linux");
         assert_eq!(library_path[0], payload.join("ocr/qpdf/lib"));
         assert!(!library_path.contains(&payload.join("ocr/gs/lib")));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_engine_spawn_allows_the_executable_stack_icu() {
+        let root = test_temp_dir("linux-glibc-tunables");
+        let exe_dir = root.join("bin");
+        let payload = exe_dir.join(PAYLOAD_DIR_NAME);
+        create_payload_tree(&payload);
+
+        let config = SidecarConfig::from_env_vars_with_roots(
+            vec![("PATH", "/usr/bin")],
+            root.join("app-data"),
+            Some(exe_dir),
+            None,
+            None,
+        );
+        let spec = engine_spawn_spec(&config, 49154).expect("spawn spec should build");
+        let tunables = spec
+            .envs
+            .iter()
+            .find(|(key, _)| key.to_string_lossy() == "GLIBC_TUNABLES")
+            .map(|(_, value)| value.to_string_lossy().into_owned())
+            .expect("GLIBC_TUNABLES should be exported on Linux");
+        assert!(tunables.ends_with("glibc.rtld.execstack=2"));
     }
 
     #[test]
