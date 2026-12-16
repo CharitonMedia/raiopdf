@@ -1054,6 +1054,27 @@ pub fn engine_spawn_spec(config: &SidecarConfig, port: u16) -> std::io::Result<E
         envs.push((config.path_env_key.clone(), path));
     }
 
+    // Linux only: the engine runs the bundled qpdf/Ghostscript/OCRmyPDF by
+    // name from PATH, so their shared-library directories travel with it.
+    if let Some(key) = runtime::library_path_env_key() {
+        let library_dirs =
+            runtime::bundled_library_dirs(config.path_entries.iter().map(PathBuf::as_path));
+        if let Some(value) =
+            runtime::prepend_search_path(&library_dirs, env::var_os(key).as_deref())
+        {
+            envs.push((OsString::from(key), value));
+        }
+    }
+
+    // Linux only: JPDFium's bundled ICU is marked as needing an executable
+    // stack, which glibc 2.41+ refuses to load. Restore the old loader
+    // behaviour for the engine JVM so PDF operations work on current distros.
+    if let Some(value) =
+        runtime::linux_engine_glibc_tunables(env::var_os("GLIBC_TUNABLES").as_deref())
+    {
+        envs.push((OsString::from("GLIBC_TUNABLES"), value));
+    }
+
     if let Some(tessdata_dir) = config.tessdata_dir.as_ref() {
         // OCRmyPDF invokes tesseract as a child process; this keeps that lookup on the bundled data.
         envs.push((
@@ -3474,6 +3495,23 @@ pub fn find_payload_dir(
         return Some(path);
     }
 
+    // Linux packages (.deb, AppImage) install executables in `usr/bin` and
+    // Tauri resources in `usr/lib/<product>`, so the payload is not a sibling
+    // of the executable there either. Same reason as the macOS candidate: the
+    // `/local/*` handlers, the engine host and the MCP launcher only know the
+    // exe dir.
+    if cfg!(target_os = "linux") {
+        if let Some(path) = exe_dir
+            .map(linux_bundle_resource_dirs)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|dir| dir.join(PAYLOAD_DIR_NAME))
+            .find(|path| path.is_dir())
+        {
+            return Some(path);
+        }
+    }
+
     let dev_root = dev_payload_dir?.to_path_buf();
     if !dev_root.is_dir() {
         return None;
@@ -3497,6 +3535,25 @@ pub fn find_payload_dir(
     } else {
         selected.or(Some(dev_root))
     }
+}
+
+/// Directory names Tauri may use for the app's resources under `usr/lib` in a
+/// Linux package: the product name, plus the lowercase and kebab-case forms
+/// that package and binary names take.
+pub const LINUX_BUNDLE_RESOURCE_DIR_NAMES: &[&str] = &["RaioPDF", "raiopdf", "raio-pdf"];
+
+/// Candidate Tauri resource directories for an executable installed by a Linux
+/// package: `<exe_dir>/../lib/<name>` for each known name. Covers both a
+/// system install (`/usr/bin` -> `/usr/lib/RaioPDF`) and an AppImage mount
+/// (`$APPDIR/usr/bin` -> `$APPDIR/usr/lib/RaioPDF`).
+pub fn linux_bundle_resource_dirs(exe_dir: &Path) -> Vec<PathBuf> {
+    let Some(prefix) = exe_dir.parent() else {
+        return Vec::new();
+    };
+    LINUX_BUNDLE_RESOURCE_DIR_NAMES
+        .iter()
+        .map(|name| prefix.join("lib").join(name))
+        .collect()
 }
 
 fn existing_join(root: &Path, parts: &[&str]) -> Option<PathBuf> {
@@ -4415,6 +4472,86 @@ mod tests {
         touch(&payload.join("engine").join("stirling.jar"));
 
         assert_eq!(find_payload_dir(Some(&exe_dir), None, None), Some(payload));
+    }
+
+    #[test]
+    fn linux_bundle_resource_dirs_cover_usr_lib_product_names() {
+        let dirs = linux_bundle_resource_dirs(Path::new("/usr/bin"));
+        assert_eq!(dirs[0], PathBuf::from("/usr/lib/RaioPDF"));
+        assert!(dirs.contains(&PathBuf::from("/usr/lib/raiopdf")));
+        assert!(linux_bundle_resource_dirs(Path::new("/")).is_empty());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn payload_resolution_finds_the_payload_inside_a_linux_package() {
+        // A .deb or AppImage installs the executable in usr/bin and the Tauri
+        // resources in usr/lib/<product>; the exe-dir-only callers (the
+        // `/local/*` handlers, engine host, MCP launcher) must still find it.
+        let root = test_temp_dir("linux-package-payload");
+        let exe_dir = root.join("usr").join("bin");
+        let payload = root
+            .join("usr")
+            .join("lib")
+            .join("RaioPDF")
+            .join(PAYLOAD_DIR_NAME);
+        touch(&exe_dir.join("raiopdf-shell"));
+        touch(&payload.join("engine").join("stirling.jar"));
+
+        assert_eq!(find_payload_dir(Some(&exe_dir), None, None), Some(payload));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_engine_spawn_exports_bundled_tool_libraries() {
+        let root = test_temp_dir("linux-library-path");
+        let exe_dir = root.join("bin");
+        let payload = exe_dir.join(PAYLOAD_DIR_NAME);
+        create_payload_tree(&payload);
+        touch(&payload.join("ocr/qpdf/lib/libqpdf.so.30"));
+        touch(&payload.join("ocr/gs/lib/PDFA_def.ps"));
+
+        let config = SidecarConfig::from_env_vars_with_roots(
+            vec![("PATH", "/usr/bin")],
+            root.join("app-data"),
+            Some(exe_dir),
+            None,
+            None,
+        );
+        let spec = engine_spawn_spec(&config, 49153).expect("spawn spec should build");
+        let library_path = spec
+            .envs
+            .iter()
+            .find(|(key, _)| key.to_string_lossy() == "LD_LIBRARY_PATH")
+            .map(|(_, value)| env::split_paths(value).collect::<Vec<_>>())
+            .expect("LD_LIBRARY_PATH should be exported on Linux");
+        assert_eq!(library_path[0], payload.join("ocr/qpdf/lib"));
+        assert!(!library_path.contains(&payload.join("ocr/gs/lib")));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_engine_spawn_allows_the_executable_stack_icu() {
+        let root = test_temp_dir("linux-glibc-tunables");
+        let exe_dir = root.join("bin");
+        let payload = exe_dir.join(PAYLOAD_DIR_NAME);
+        create_payload_tree(&payload);
+
+        let config = SidecarConfig::from_env_vars_with_roots(
+            vec![("PATH", "/usr/bin")],
+            root.join("app-data"),
+            Some(exe_dir),
+            None,
+            None,
+        );
+        let spec = engine_spawn_spec(&config, 49154).expect("spawn spec should build");
+        let tunables = spec
+            .envs
+            .iter()
+            .find(|(key, _)| key.to_string_lossy() == "GLIBC_TUNABLES")
+            .map(|(_, value)| value.to_string_lossy().into_owned())
+            .expect("GLIBC_TUNABLES should be exported on Linux");
+        assert!(tunables.ends_with("glibc.rtld.execstack=2"));
     }
 
     #[test]
