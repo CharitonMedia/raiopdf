@@ -31,12 +31,23 @@ export const UPDATE_IDLE_STATUS: AppUpdateStatus = {
   message: "RaioPDF checks GitHub for signed release metadata.",
 };
 
-/**
- * The Linux build is packaged from this fork and has no signed release feed,
- * so it never checks the upstream Windows/macOS feed for updates.
- */
+/** Every desktop build checks the fork's signed release feed. */
 export function isUpdaterRuntime(): boolean {
-  return "__TAURI_INTERNALS__" in window && runtimePlatform() !== "linux";
+  return "__TAURI_INTERNALS__" in window;
+}
+
+/**
+ * On Linux the app is installed for all users under a root-owned directory,
+ * which the app itself cannot replace. A system service (installer/linux-opt)
+ * installs signed updates instead, once RaioPDF is closed, so the app only
+ * reports what the check found and offers no Download/Install step.
+ */
+export function updatesInstallInBackground(): boolean {
+  return runtimePlatform() === "linux";
+}
+
+export function backgroundUpdateMessage(version: string): string {
+  return `RaioPDF ${version} is available. It installs automatically after you close RaioPDF.`;
 }
 
 /**

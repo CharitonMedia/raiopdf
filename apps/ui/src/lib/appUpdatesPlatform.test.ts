@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { isUpdaterRuntime } from "./appUpdates";
+import { isUpdaterRuntime, updatesInstallInBackground } from "./appUpdates";
 
 const originalUserAgent = navigator.userAgent;
 
@@ -25,9 +25,15 @@ describe("isUpdaterRuntime", () => {
     expect(isUpdaterRuntime()).toBe(true);
   });
 
-  it("never checks the upstream release feed from the Linux build", () => {
+  it("checks for updates on Linux, where a system service installs them", () => {
     setRuntime(true, "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)");
-    expect(isUpdaterRuntime()).toBe(false);
+    expect(isUpdaterRuntime()).toBe(true);
+    expect(updatesInstallInBackground()).toBe(true);
+  });
+
+  it("installs in the app on Windows", () => {
+    setRuntime(true, "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+    expect(updatesInstallInBackground()).toBe(false);
   });
 
   it("stays off in a plain browser", () => {

@@ -1,8 +1,8 @@
 # Linux (fork build)
 
-RaioPDF builds for Linux x86_64 as a `.deb` and an AppImage. These are unsigned
-fork builds produced by CI, not part of the signed Windows and macOS release
-set, and they do not take part in the signed update check.
+RaioPDF builds for Linux x86_64 as a `.deb` and an AppImage. Each `vX.Y.Z`
+release of this fork publishes both, and the `.deb` is signed with the fork's
+updater key so installs can update themselves (see [Updates](#updates)).
 
 ## Requirements
 
@@ -18,13 +18,17 @@ OCRmyPDF, Tesseract, Ghostscript, qpdf). The engine listens on loopback only.
 
 ## Install
 
-From a CI run's artifacts (`raiopdf-linux-x64-deb` or `raiopdf-linux-x64-appimage`):
+From the latest GitHub Release (or a CI run's `raiopdf-linux-x64-deb` /
+`raiopdf-linux-x64-appimage` artifacts):
 
 ```bash
-sudo apt install ./RaioPDF_<version>_amd64.deb
+sudo apt install ./RaioPDF-<version>-linux-x64.deb
 # or
-chmod +x RaioPDF_<version>_amd64.AppImage && ./RaioPDF_<version>_amd64.AppImage
+chmod +x RaioPDF-<version>-linux-x64.AppImage && ./RaioPDF-<version>-linux-x64.AppImage
 ```
+
+On distributions without `dpkg` (Arch and friends), use the all-users install
+in [Updates](#updates) instead.
 
 The `.deb` puts the launcher in `/usr/bin` and the payload under
 `/usr/lib/RaioPDF/payload`. The AppImage carries the same tree inside the image.
@@ -61,6 +65,35 @@ PDF with the bundled `ocrmypdf`, and launches the app under Xvfb.
 On glibc 2.41 and newer the engine's PDFium natives ask for an executable
 stack, which glibc now refuses by default. The shell starts the engine with
 `GLIBC_TUNABLES=glibc.rtld.execstack=2` so they load.
+
+## Updates
+
+The app checks this fork's latest release feed (`latest.json`) and shows when
+a new version is out. On Linux it does not replace itself: an all-users install
+is owned by root, and the updater's `.deb` path needs `dpkg`. A small root
+service does the install instead.
+
+`installer/linux-opt/` holds it:
+
+- `install-raiopdf-opt.sh PACKAGE.deb [VERSION]` unpacks a release `.deb` into
+  `/opt/raiopdf` (swapped in place), links `/usr/local/bin/raiopdf` and writes
+  the desktop entry and icons. It needs `bsdtar`.
+- `raiopdf-update` reads the feed, downloads the Linux `.deb`, checks its
+  signature against `updater.pub` (the same key the app embeds) with
+  `openssl`, and runs the installer. It skips the install while RaioPDF is
+  running, so the update lands the next time the timer runs after the app is
+  closed. `raiopdf-update --check` only reports.
+- `raiopdf-update.timer` runs it 10 minutes after boot and then hourly.
+
+Set it up once, as root, from a checkout or a copy of that folder:
+
+```bash
+sudo bash installer/linux-opt/setup-linux-updates.sh
+```
+
+It installs the updater under `/usr/local/lib/raiopdf-updater`, enables the
+timer and runs one update right away. `journalctl -u raiopdf-update` shows what
+each run did.
 
 ## Known limits
 

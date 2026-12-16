@@ -118,6 +118,9 @@ Playwright smoke suite (`--no-verify` in emergencies).
 5. **Signing is maintainer-local.** CI builds unsigned installers as artifacts only;
    signed releases are built locally with the Certum/SimplySign pipeline
    (`docs/SIGNING.md`). Never move signing credentials into CI.
+   Fork exception: the fork's Tauri updater key (not a code-signing
+   certificate) is a secret in the `release` environment, limited to `v*` tags,
+   and the `Release` workflow signs update artifacts with it (`docs/SIGNING.md`).
 6. **This is a public repo — internal work-process knowledge never gets committed.**
    No internal playbooks, business strategy, client or prospect information, private
    infrastructure details, credentials, or references to private repos, drives, or

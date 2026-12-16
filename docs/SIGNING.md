@@ -5,6 +5,17 @@ RaioPDF's Windows installers are signed with a **Certum "Open Source Code Signin
 Desktop — no signing credentials live in CI. This keeps the private key on Certum's
 cloud HSM (as CA/Browser Forum rules now require) and out of GitHub.
 
+> **This fork:** releases of this fork are not Authenticode signed (there is no
+> certificate for it), so Windows shows its unknown-publisher prompts. Its
+> in-app updates use the fork's own Tauri updater key. That key has an empty
+> password and lives in the `TAURI_SIGNING_PRIVATE_KEY` secret of the GitHub
+> `release` environment, which only `v*` tags can use. The `Release` workflow
+> signs the Windows installer and the Linux `.deb` with it and publishes
+> `latest.json` (`scripts/fork-release-manifest.mjs`). The public half is in
+> `apps/shell/src-tauri/tauri.conf.json` and `installer/linux-opt/updater.pub`;
+> the workflow checks that they match. The Certum steps below describe upstream's
+> process and are not used for fork releases.
+
 > macOS signing/notarization is a separate trust chain (Apple Developer Program,
 > Developer ID + notarization) — see the [macOS](#macos) section below.
 
