@@ -42,7 +42,10 @@ pnpm build:shell:linux-x64
 ```
 
 The packages land in `target/release/bundle/deb/` and
-`target/release/bundle/appimage/`. Payload details are in
+`target/release/bundle/appimage/`. Tauri builds the `.deb`;
+`scripts/build-linux-appimage.sh` then packs the same tree into the AppImage
+with a pinned appimagetool, because Tauri's own AppImage step (linuxdeploy)
+fails on the bundled Java runtime's private libraries. Payload details are in
 `installer/README.md`; pins are in `installer/PINS.linux-x64.env`.
 
 ## CI

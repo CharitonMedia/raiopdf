@@ -28,8 +28,8 @@ jobs:
 
     env:
       PAYLOAD_PLATFORM: linux-x64
-      # linuxdeploy and appimagetool are themselves AppImages; the runner has no
-      # FUSE, so let them extract and run instead of mounting.
+      # appimagetool is itself an AppImage; the runner has no FUSE, so let it
+      # extract and run instead of mounting.
       APPIMAGE_EXTRACT_AND_RUN: "1"
 
     steps:
@@ -50,7 +50,7 @@ jobs:
 
       # Tauri's Linux prerequisites (same set as ci.yml's shell job), the native
       # toolchain assemble-linux-x64.sh checks for, and the smoke's needs
-      # (xvfb for the GUI launch, file for linuxdeploy).
+      # (xvfb for the GUI launch, file for appimagetool).
       - name: Install system packages
         uses: ./.github/actions/apt-install
         with:
@@ -133,7 +133,7 @@ jobs:
       - name: Build help content
         run: pnpm --filter @raiopdf/help-content build
 
-      # Bundling copies the payload twice (deb + AppDir), so drop the throwaway
+      # Packaging copies the payload twice (deb + AppDir), so drop the throwaway
       # build trees first. Neither path is cached.
       - name: Prune native build trees before packaging
         run: |
@@ -163,10 +163,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # --verbose makes the Tauri bundler print linuxdeploy's own output, which
-      # it otherwise swallows behind "failed to run linuxdeploy".
+      # Made from the .deb rather than by Tauri's appimage target: that target
+      # runs linuxdeploy, which fails on the bundled JRE's private libraries.
+      # See scripts/build-linux-appimage.sh.
       - name: Build AppImage
-        run: pnpm --filter @raiopdf/shell tauri build --verbose --config src-tauri/tauri.linux-x64.conf.json --bundles appimage
+        env:
+          DEB: ${{ steps.deb.outputs.deb }}
+        run: bash scripts/build-linux-appimage.sh "$DEB" target/release/bundle/appimage
 
       - name: Locate AppImage
         id: appimage

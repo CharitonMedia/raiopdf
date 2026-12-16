@@ -16,7 +16,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage"],
+    "targets": ["deb"],
     "icon": [
       "icons/icon-32.png",
       "icons/icon-48.png",
@@ -31,9 +31,6 @@
       "deb": {
         "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"],
         "desktopTemplate": "linux/raiopdf.desktop"
-      },
-      "appimage": {
-        "bundleMediaFramework": false
       }
     }
   }

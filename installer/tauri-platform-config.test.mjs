@@ -40,10 +40,10 @@ test("macOS overlay is Apple Silicon-only by command contract and contains no Wi
   assert.equal(JSON.stringify(macos).includes("universal"), false);
 });
 
-test("Linux overlay maps only the Linux payload and builds deb + AppImage", () => {
+test("Linux overlay maps only the Linux payload and builds the .deb (the AppImage is made from it)", () => {
   const linux = config("tauri.linux-x64.conf.json");
   assert.equal(linux.bundle.active, true);
-  assert.deepEqual(linux.bundle.targets, ["deb", "appimage"]);
+  assert.deepEqual(linux.bundle.targets, ["deb"]);
   assert.deepEqual(linux.bundle.resources, { "payload/linux-x64": "payload" });
   assert.equal(linux.bundle.windows, undefined);
   assert.equal(linux.bundle.macOS, undefined);
