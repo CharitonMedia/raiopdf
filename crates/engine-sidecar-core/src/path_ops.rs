@@ -6786,13 +6786,17 @@ mod tests {
         );
         #[cfg(not(windows))]
         let (program, arguments) = (Path::new("sh"), args(&["-c", "head -c 65536 /dev/zero"]));
+        // The deadline only guards against a hung child. A cold PowerShell
+        // start on a busy Windows runner can take longer than 5 s before it
+        // writes a byte, which turned this into a timeout instead of the
+        // output-limit error under test.
         let error = run_command_supervised(
             program,
             &arguments,
             None,
             &[],
             None,
-            Some(Duration::from_secs(5)),
+            Some(Duration::from_secs(60)),
             None,
             &[],
             Some(1024),
