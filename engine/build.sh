@@ -129,7 +129,17 @@ if [[ ! -f "$JAR_PATH" ]]; then
   exit 1
 fi
 
-if ! JAR_ENTRIES=$(unzip -Z1 "$JAR_PATH"); then
+# The windows-latest runner image no longer ships unzip in Git Bash, so fall
+# back to the JDK's jar tool (the engine build already needs a JDK).
+list_jar_entries() {
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -Z1 "$1"
+  else
+    jar tf "$1"
+  fi
+}
+
+if ! JAR_ENTRIES=$(list_jar_entries "$JAR_PATH"); then
   echo "Could not list JAR entries for verification: $JAR_PATH" >&2
   exit 1
 fi
