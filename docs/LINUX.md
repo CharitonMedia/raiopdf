@@ -1,0 +1,65 @@
+# Linux (fork build)
+
+RaioPDF builds for Linux x86_64 as a `.deb` and an AppImage. These are unsigned
+fork builds produced by CI, not part of the signed Windows and macOS release
+set, and they do not take part in the signed update check.
+
+## Requirements
+
+- x86_64 (amd64). There is no arm64 Linux build.
+- glibc 2.28 or newer. The bundled Node runtime and the manylinux_2_28 Python
+  wheels set this floor; the native OCR tools are built on Ubuntu 22.04 and
+  need glibc only.
+- WebKitGTK 4.1 and GTK 3 (`libwebkit2gtk-4.1-0`, `libgtk-3-0`). The `.deb`
+  declares them; the AppImage expects them from the host.
+
+Everything else runs from the bundled payload: the Java runtime and the
+Stirling-PDF engine, the Node runtime for MCP, and the OCR toolchain (Python,
+OCRmyPDF, Tesseract, Ghostscript, qpdf). The engine listens on loopback only.
+
+## Install
+
+From a CI run's artifacts (`raiopdf-linux-x64-deb` or `raiopdf-linux-x64-appimage`):
+
+```bash
+sudo apt install ./RaioPDF_<version>_amd64.deb
+# or
+chmod +x RaioPDF_<version>_amd64.AppImage && ./RaioPDF_<version>_amd64.AppImage
+```
+
+The `.deb` puts the launcher in `/usr/bin` and the payload under
+`/usr/lib/RaioPDF/payload`. The AppImage carries the same tree inside the image.
+
+## Build
+
+On an x86_64 Linux host with the Tauri prerequisites and a native toolchain
+(`build-essential cmake autoconf automake libtool pkg-config nasm`), Java 25,
+Node 24 with pnpm, and Rust stable:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter @raiopdf/help-content build
+pnpm build:shell:linux-x64
+```
+
+The packages land in `target/release/bundle/deb/` and
+`target/release/bundle/appimage/`. Payload details are in
+`installer/README.md`; pins are in `installer/PINS.linux-x64.env`.
+
+## CI
+
+`.github/workflows/linux-package.yml` runs on pushes to `main`, on pull
+requests and on demand. It assembles and verifies the payload, builds both
+packages and uploads them with the exact Ghostscript source they were built
+from. It then installs the `.deb` and runs `scripts/smoke-packaged-linux.mjs`,
+which boots the installed engine host with no environment hints and a plain
+`PATH`, checks the loopback status, OCR and PDF/A endpoints, OCRs an image-only
+PDF with the bundled `ocrmypdf`, and launches the app under Xvfb.
+
+## Known limits
+
+- On glibc 2.41 or newer the engine's PDFium natives need
+  `GLIBC_TUNABLES=glibc.rtld.execstack=2` (see `engine/verify-live.sh`).
+- Word import and export need Microsoft Word, which does not run on Linux.
+- Ghostscript is AGPL-3.0; its source for each build is published next to
+  the packages as `raiopdf-linux-x64-ghostscript-source`.
