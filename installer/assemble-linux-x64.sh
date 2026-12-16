@@ -669,6 +669,9 @@ prune_payload() {
   # pip is only needed at assembly time to install OCRmyPDF; drop it (and its
   # vendored Windows .exe launchers) from the shipped runtime.
   rm -rf -- "$py_lib"/site-packages/pip "$py_lib"/site-packages/pip-*.dist-info 2>/dev/null || true
+  # Bundled terminfo database: only curses reads it and OCRmyPDF never does.
+  # Its iTerm.app entries also trip the macOS-bundle boundary check.
+  rm -rf -- "$PAYLOAD_DIR/ocr/python/share/terminfo" 2>/dev/null || true
   # Tcl/Tk GUI runtime: unused by OCRmyPDF.
   local py_root="$PAYLOAD_DIR/ocr/python/lib"
   rm -rf -- "$py_root"/tcl[0-9]* "$py_root"/tk[0-9]* "$py_root"/thread[0-9]* "$py_root"/itcl[0-9]* "$py_root"/tdbc[0-9]* 2>/dev/null || true
