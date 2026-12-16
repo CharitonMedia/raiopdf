@@ -28,7 +28,7 @@
         "sidebarImage": "../../../installer/artwork/nsis-sidebar.bmp",
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
-        "installMode": "currentUser",
+        "installMode": "perMachine",
         "languages": ["English"],
         "compression": "lzma"
       }
