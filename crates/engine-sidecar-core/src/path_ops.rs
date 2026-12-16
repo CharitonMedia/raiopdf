@@ -33,7 +33,7 @@ use std::{
 
 use crate::{
     current_exe_dir, dev_payload_dir, find_payload_dir,
-    runtime::{find_payload_tool, payload_path_entries, PayloadTool, RuntimePlatform},
+    runtime::{self, find_payload_tool, payload_path_entries, PayloadTool, RuntimePlatform},
 };
 
 #[cfg(unix)]
@@ -634,6 +634,20 @@ pub(crate) fn run_command_with_env(
     if let Some(dir) = current_dir {
         command.current_dir(dir);
     }
+    apply_tool_environment(&mut command, program, prepend_path);
+    crate::apply_platform_spawn_flags(&mut command);
+
+    command.output().map_err(|error| {
+        PathOpError::failed(format!("{} spawn failed: {error}", program.display()))
+    })
+}
+
+/// Prepend the payload tool directories to `PATH` for a spawned tool and, on
+/// Linux, export the bundled tools' shared-library directories on
+/// `LD_LIBRARY_PATH` (see [`runtime::bundled_library_dirs`]). Both are no-ops
+/// when there is nothing bundled to add, so system tools such as CUPS `lp`
+/// keep the inherited environment unchanged.
+fn apply_tool_environment(command: &mut Command, program: &Path, prepend_path: &[PathBuf]) {
     if !prepend_path.is_empty() {
         let mut entries = prepend_path.to_vec();
         if let Some(inherited) = env::var_os("PATH") {
@@ -643,11 +657,16 @@ pub(crate) fn run_command_with_env(
             command.env("PATH", joined);
         }
     }
-    crate::apply_platform_spawn_flags(&mut command);
-
-    command.output().map_err(|error| {
-        PathOpError::failed(format!("{} spawn failed: {error}", program.display()))
-    })
+    if let Some(key) = runtime::library_path_env_key() {
+        let library_dirs = runtime::bundled_library_dirs(
+            std::iter::once(program).chain(prepend_path.iter().map(PathBuf::as_path)),
+        );
+        if let Some(value) =
+            runtime::prepend_search_path(&library_dirs, env::var_os(key).as_deref())
+        {
+            command.env(key, value);
+        }
+    }
 }
 
 fn run_command_cancelable(
@@ -833,15 +852,7 @@ fn run_command_supervised(
     if let Some(dir) = current_dir {
         command.current_dir(dir);
     }
-    if !prepend_path.is_empty() {
-        let mut entries = prepend_path.to_vec();
-        if let Some(inherited) = env::var_os("PATH") {
-            entries.extend(env::split_paths(&inherited));
-        }
-        if let Ok(joined) = env::join_paths(entries) {
-            command.env("PATH", joined);
-        }
-    }
+    apply_tool_environment(&mut command, program, prepend_path);
     configure_cancelable_command(&mut command);
 
     let deadline = timeout.map(|timeout| Instant::now() + timeout);
@@ -1053,15 +1064,7 @@ where
     if let Some(dir) = current_dir {
         command.current_dir(dir);
     }
-    if !prepend_path.is_empty() {
-        let mut entries = prepend_path.to_vec();
-        if let Some(inherited) = env::var_os("PATH") {
-            entries.extend(env::split_paths(&inherited));
-        }
-        if let Ok(joined) = env::join_paths(entries) {
-            command.env("PATH", joined);
-        }
-    }
+    apply_tool_environment(&mut command, program, prepend_path);
     configure_cancelable_command(&mut command);
 
     let mut child = command.spawn().map_err(|error| {
