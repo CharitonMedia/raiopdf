@@ -4,7 +4,7 @@
 #
 #   sudo bash setup-linux-updates.sh
 #
-# Installs the updater into /usr/local/lib/raiopdf-updater, enables an hourly
+# Installs the updater into /usr/local/lib/raiopdf-updater, enables a daily
 # systemd timer, and runs one update right away.
 set -Eeuo pipefail
 [[ $(id -u) -eq 0 ]] || { echo "run with sudo" >&2; exit 1; }
