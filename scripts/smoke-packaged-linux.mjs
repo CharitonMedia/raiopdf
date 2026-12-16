@@ -255,8 +255,11 @@ function smokeOcrmypdf(payloadDir) {
     SYSTEM_PATH,
   ].join(":");
   const env = cleanEnv({ PATH: toolPath, TMPDIR: work });
-  const extractText = (pdfFile) =>
-    run(python, ["-I", "-B", "-c", "import sys\nfrom pdfminer.high_level import extract_text\nprint(extract_text(sys.argv[1]))", pdfFile], { env }).trim();
+  // page: optional zero-based page index; all pages when omitted.
+  const extractText = (pdfFile, page) =>
+    run(python, ["-I", "-B", "-c",
+      "import sys\nfrom pdfminer.high_level import extract_text\npages = [int(sys.argv[2])] if len(sys.argv) > 2 else None\nprint(extract_text(sys.argv[1], page_numbers=pages))",
+      pdfFile, ...(page === undefined ? [] : [String(page)])], { env }).trim();
   try {
     const png = path.join(work, "page.png");
     run(gs, ["-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=png16m", "-r300",
@@ -276,12 +279,15 @@ function smokeOcrmypdf(payloadDir) {
 
     const out = path.join(work, "ocr.pdf");
     run(path.join(ocrDir, "ocrmypdf"), ["--output-type", "pdfa", imageOnly, out], { env });
+    // Page 1 of the fixture is one short line, so check that OCR read back the
+    // words the fixture's own text layer holds rather than counting words.
     const after = extractText(out);
-    const words = after.match(/[A-Za-z]{3,}/g) ?? [];
-    if (words.length >= 5) {
-      ok(`bundled ocrmypdf added a text layer (${words.length} words, e.g. "${words.slice(0, 5).join(" ")}")`);
+    const expected = [...new Set((extractText(fixture, 0).match(/[A-Za-z]{3,}/g) ?? []).map((w) => w.toLowerCase()))];
+    const found = expected.filter((word) => after.toLowerCase().includes(word));
+    if (expected.length > 0 && found.length === expected.length) {
+      ok(`bundled ocrmypdf added a text layer that matches the page ("${after.slice(0, 60)}")`);
     } else {
-      fail(`bundled ocrmypdf output has too little text: ${JSON.stringify(after.slice(0, 200))}`);
+      fail(`bundled ocrmypdf text ${JSON.stringify(after.slice(0, 200))} is missing ${JSON.stringify(expected.filter((w) => !found.includes(w)))}`);
     }
   } catch (error) {
     fail(`bundled ocrmypdf lane: ${error.message}\n${error.stderr ?? ""}`);
