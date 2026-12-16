@@ -88,7 +88,7 @@ signs the `.deb` and the AppImage, so:
   `openssl`, and runs the installer. It skips the install while RaioPDF is
   running, so the update lands the next time the timer runs after the app is
   closed. `raiopdf-update --check` only reports.
-- `raiopdf-update.timer` runs it 10 minutes after boot and then hourly.
+- `raiopdf-update.timer` runs it 10 minutes after boot and then once a day.
 
 For the `/opt` install, set it up once, as root, from a checkout or a copy of
 that folder:

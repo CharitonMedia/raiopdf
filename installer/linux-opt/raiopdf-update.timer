@@ -3,8 +3,8 @@ Description=Check for RaioPDF updates
 
 [Timer]
 OnBootSec=10min
-OnUnitActiveSec=1h
-RandomizedDelaySec=5min
+OnUnitActiveSec=1d
+RandomizedDelaySec=30min
 Persistent=true
 
 [Install]
