@@ -71,7 +71,7 @@ jobs:
         run: corepack enable
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -89,7 +89,7 @@ jobs:
           workspaces: . -> target
 
       - name: Set up JDK
-        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           # Stirling's classfiles are Java 25 (docs/ENGINE-VENDORING.md); Gradle
@@ -141,33 +141,46 @@ jobs:
           df -h /
 
       # No signing and no updater artifacts: this is an unsigned fork build.
-      - name: Build .deb and AppImage
-        run: pnpm --filter @raiopdf/shell tauri build --config src-tauri/tauri.linux-x64.conf.json --bundles deb,appimage
+      # The .deb is built and uploaded on its own first, so a failure in the
+      # AppImage step still leaves an installable package behind.
+      - name: Build .deb
+        run: pnpm --filter @raiopdf/shell tauri build --config src-tauri/tauri.linux-x64.conf.json --bundles deb
 
-      - name: Locate packages
-        id: pkg
+      - name: Locate .deb
+        id: deb
         run: |
           deb=$(ls target/release/bundle/deb/*.deb | head -1)
-          appimage=$(ls target/release/bundle/appimage/*.AppImage | head -1)
-          test -f "$deb" && test -f "$appimage"
-          ls -la "$deb" "$appimage"
+          test -f "$deb"
+          ls -la "$deb"
           echo "deb=$deb" >> "$GITHUB_OUTPUT"
-          echo "appimage=$appimage" >> "$GITHUB_OUTPUT"
           dpkg-deb --info "$deb"
 
       - name: Upload .deb
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: raiopdf-linux-x64-deb
-          path: ${{ steps.pkg.outputs.deb }}
+          path: ${{ steps.deb.outputs.deb }}
           if-no-files-found: error
           retention-days: 14
+
+      # --verbose makes the Tauri bundler print linuxdeploy's own output, which
+      # it otherwise swallows behind "failed to run linuxdeploy".
+      - name: Build AppImage
+        run: pnpm --filter @raiopdf/shell tauri build --verbose --config src-tauri/tauri.linux-x64.conf.json --bundles appimage
+
+      - name: Locate AppImage
+        id: appimage
+        run: |
+          appimage=$(ls target/release/bundle/appimage/*.AppImage | head -1)
+          test -f "$appimage"
+          ls -la "$appimage"
+          echo "appimage=$appimage" >> "$GITHUB_OUTPUT"
 
       - name: Upload AppImage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: raiopdf-linux-x64-appimage
-          path: ${{ steps.pkg.outputs.appimage }}
+          path: ${{ steps.appimage.outputs.appimage }}
           if-no-files-found: error
           retention-days: 14
 
@@ -185,7 +198,7 @@ jobs:
 
       - name: Verify payload inside the AppImage
         env:
-          APPIMAGE: ${{ steps.pkg.outputs.appimage }}
+          APPIMAGE: ${{ steps.appimage.outputs.appimage }}
         run: |
           dir="$RUNNER_TEMP/appimage"
           rm -rf "$dir" && mkdir -p "$dir"
@@ -200,7 +213,7 @@ jobs:
 
       - name: Install the .deb
         env:
-          DEB: ${{ steps.pkg.outputs.deb }}
+          DEB: ${{ steps.deb.outputs.deb }}
         run: |
           sudo apt-get install -y -q "$GITHUB_WORKSPACE/$DEB"
           pkg=$(dpkg-deb -f "$DEB" Package)
@@ -208,7 +221,7 @@ jobs:
 
       - name: Verify installed payload
         env:
-          DEB: ${{ steps.pkg.outputs.deb }}
+          DEB: ${{ steps.deb.outputs.deb }}
         run: |
           pkg=$(dpkg-deb -f "$DEB" Package)
           launcher=$(dpkg -L "$pkg" | grep '/payload/ocr/ocrmypdf$' | head -1)
@@ -229,7 +242,7 @@ jobs:
       # .desktop binary under Xvfb and checks it stays up.
       - name: Smoke the installed package
         env:
-          DEB: ${{ steps.pkg.outputs.deb }}
+          DEB: ${{ steps.deb.outputs.deb }}
           RAIOPDF_SMOKE_STDERR_LOG: ${{ runner.temp }}/raiopdf-smoke/engine-host.stderr.log
         run: xvfb-run -a --server-args="-screen 0 1280x800x24" node scripts/smoke-packaged-linux.mjs --deb "$DEB" --gui
 
