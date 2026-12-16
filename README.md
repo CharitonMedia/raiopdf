@@ -9,7 +9,7 @@
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-1B3A5C.svg"></a>
   <a href="https://github.com/Macrify-LLC/raiopdf/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/Macrify-LLC/raiopdf?label=download&color=2565A0"></a>
   <img alt="Status: public alpha" src="https://img.shields.io/badge/status-public_alpha-D97706.svg">
-  <img alt="Platform: Windows and macOS" src="https://img.shields.io/badge/platform-Windows_%7C_macOS-2565A0.svg">
+  <img alt="Platform: Windows, macOS and Linux (fork build)" src="https://img.shields.io/badge/platform-Windows_%7C_macOS_%7C_Linux_%28fork_build%29-2565A0.svg">
   <img alt="Telemetry: none" src="https://img.shields.io/badge/telemetry-none-166534.svg">
 </p>
 
@@ -30,7 +30,7 @@
 
 <br>
 
-> **Public alpha — version 0.1.6.** Download the signed alpha for Windows or Apple-Silicon macOS from [GitHub Releases](https://github.com/Macrify-LLC/raiopdf/releases) or from [raio.macrify.me](https://raio.macrify.me), which tracks the latest complete signed release automatically.
+> **Public alpha — version 0.1.6.** Download the signed alpha for Windows or Apple-Silicon macOS from [GitHub Releases](https://github.com/Macrify-LLC/raiopdf/releases) or from [raio.macrify.me](https://raio.macrify.me), which tracks the latest complete signed release automatically. Linux x86_64 `.deb` and AppImage fork builds come from CI and are unsigned; see [docs/LINUX.md](docs/LINUX.md).
 
 ## The philosophy
 
