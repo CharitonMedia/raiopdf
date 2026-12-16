@@ -35,7 +35,7 @@
     "validate:release-assets": "node scripts/validate-release-assets.mjs",
     "validate:package-boundary": "node scripts/validate-package-boundary.mjs",
     "validate:platform-release-stage": "node scripts/validate-package-boundary.mjs",
-    "test:release-assets": "node scripts/generate-latest-json.test.mjs && node scripts/release-assets.test.mjs && node scripts/validate-package-boundary.test.mjs && node scripts/site-release-data.test.mjs",
+    "test:release-assets": "node scripts/generate-latest-json.test.mjs && node --test scripts/fork-release-manifest.test.mjs && node scripts/release-assets.test.mjs && node scripts/validate-package-boundary.test.mjs && node scripts/site-release-data.test.mjs",
     "engine:vendor": "bash engine/vendor.sh",
     "engine:build": "bash engine/build.sh",
     "engine:verify": "bash engine/verify-live.sh",

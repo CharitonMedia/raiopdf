@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { AppUpdateStatus } from "../lib/appUpdates";
+import { updatesInstallInBackground, type AppUpdateStatus } from "../lib/appUpdates";
 import { ArrowDownIcon, CheckIcon, RotateIcon, ICON_STROKE_WIDTH, ICON_VIEWBOX } from "../icons";
 import "./UpdatePill.css";
 
@@ -236,6 +236,10 @@ function popoverAction(
 ): { label: string; run: () => void; closeOnRun: boolean } | null {
   switch (phase) {
     case "available":
+      // Linux: the system updater installs it once RaioPDF closes.
+      if (updatesInstallInBackground()) {
+        return null;
+      }
       return { label: "Download in background", run: handlers.onDownload, closeOnRun: false };
     case "downloaded":
       return { label: "Install now", run: handlers.onInstall, closeOnRun: false };

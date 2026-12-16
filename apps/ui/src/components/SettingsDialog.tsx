@@ -6,7 +6,7 @@ import { CoverStylePicker } from "./CoverStylePicker";
 import { OpenRaioToAiSection } from "./OpenRaioToAiSection";
 import { Switch } from "./Switch";
 import { useSectionFocus } from "../hooks/useSectionFocus";
-import type { AppUpdateStatus } from "../lib/appUpdates";
+import { updatesInstallInBackground, type AppUpdateStatus } from "../lib/appUpdates";
 import {
   getWordCapability,
   wordUnavailableMessage,
@@ -225,7 +225,7 @@ export function SettingsDialog({
           <section className="settings-dialog__section" aria-labelledby="update-checks-heading">
             <span>
               <strong id="update-checks-heading">Update checks</strong>
-              <small>Checks GitHub for signed Windows and macOS releases automatically</small>
+              <small>Checks GitHub for signed releases automatically</small>
             </span>
             <div className="settings-dialog__actions">
               <button
@@ -456,6 +456,10 @@ function primaryUpdateButton(
   switch (status.phase) {
     case "available":
     case "downloading":
+      // Linux: the system updater installs it; there is no in-app step.
+      if (updatesInstallInBackground()) {
+        return null;
+      }
       return {
         onClick: handlers.onDownloadUpdate,
         disabled: status.phase === "downloading",

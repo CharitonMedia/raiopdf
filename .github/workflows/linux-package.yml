@@ -13,6 +13,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # release.yml calls this on a vX.Y.Z tag to build the release .deb.
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to stamp as the app version (empty for test builds)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -111,6 +118,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Stamp shell package version from release tag
+        if: inputs.tag != ''
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: node scripts/stamp-shell-version.mjs "${RELEASE_TAG#v}"
+
       - name: Platform and packaging unit tests
         run: |
           pnpm test:platforms
@@ -140,9 +153,9 @@ jobs:
           rm -rf installer/.payload-cache/linux-x64/work engine/upstream
           df -h /
 
-      # No signing and no updater artifacts: this is an unsigned fork build.
-      # The .deb is built and uploaded on its own first, so a failure in the
-      # AppImage step still leaves an installable package behind.
+      # Unsigned here: release.yml signs the .deb for the updater after this
+      # job. The .deb is built and uploaded on its own first, so a failure in
+      # the AppImage step still leaves an installable package behind.
       - name: Build .deb
         run: pnpm --filter @raiopdf/shell tauri build --config src-tauri/tauri.linux-x64.conf.json --bundles deb
 

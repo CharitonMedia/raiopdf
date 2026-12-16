@@ -166,6 +166,9 @@ import {
   formatUpdateDownloadError,
   installDownloadedUpdate,
   isUpdaterRuntime,
+  updatesInstallInBackground,
+  detectSystemManagedInstall,
+  backgroundUpdateMessage,
   relaunchForInstalledUpdate,
   UPDATE_IDLE_STATUS,
   UPDATE_UNAVAILABLE_STATUS,
@@ -1435,6 +1438,7 @@ export function App() {
       setUpdateStatus(UPDATE_UNAVAILABLE_STATUS);
       return;
     }
+    await detectSystemManagedInstall();
 
     // Never re-check while a download is staged or an install/restart is
     // pending: check() returns a fresh Update handle, and adopting it would
@@ -1466,7 +1470,9 @@ export function App() {
       if (update) {
         setUpdateStatus({
           phase: "available",
-          message: `RaioPDF ${update.version} is available.`,
+          message: updatesInstallInBackground()
+            ? backgroundUpdateMessage(update.version)
+            : `RaioPDF ${update.version} is available.`,
           currentVersion: update.currentVersion,
           availableVersion: update.version,
         });
@@ -1491,6 +1497,11 @@ export function App() {
   const handleDownloadUpdate = useCallback(async () => {
     if (!isUpdaterRuntime()) {
       setUpdateStatus(UPDATE_UNAVAILABLE_STATUS);
+      return;
+    }
+    // The system updater installs /opt updates; the app never downloads one.
+    if (updatesInstallInBackground()) {
+      await handleCheckForUpdates("manual");
       return;
     }
 
@@ -1560,6 +1571,10 @@ export function App() {
       setUpdateStatus(UPDATE_UNAVAILABLE_STATUS);
       return;
     }
+    if (updatesInstallInBackground()) {
+      await handleCheckForUpdates("manual");
+      return;
+    }
 
     const update = availableUpdateRef.current;
     if (!update) {
@@ -1598,7 +1613,7 @@ export function App() {
         });
       }
     }
-  }, [handleDownloadUpdate]);
+  }, [handleCheckForUpdates, handleDownloadUpdate]);
   const handleRelaunchForUpdate = useCallback(() => {
     void relaunchForInstalledUpdate().catch(() => {
       // The update is already installed — only the restart failed. Stay in
